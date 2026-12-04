@@ -159,7 +159,7 @@ Calculates confidence interval's right or left endpoints for a given parameter `
 - `theta_init`: starting values of parameter vector ``\\theta``. The starting values should not necessary be the optimum values of `loss_func` but `loss_func(theta_init)` should be lower than `loss_crit`.
 - `theta_num`: index of vector component for identification: `theta_init(theta_num)`.
 - `loss_func`: loss function ``\\Lambda\\left(\\theta\\right)`` for profile likelihood-based (PL) identification. Usually we use log-likelihood for PL analysis: ``\\Lambda( \\theta ) = - 2 ln\\left( L(\\theta) \\right)``.
-- `method`: computational method to estimate confidence interval's endpoint. Available methods include `:CICO_ONE_PASS`, `:DIRECT_SLSQP`, `:DIRECT_COBYLA`, `:DIRECT_IPOPT`, `:LIN_EXTRAPOL`, and `:QUADR_EXTRAPOL`.
+- `method`: computational method to estimate confidence interval's endpoint. Available methods include `:CICO_ONE_PASS`, `:DIRECT_IPOPT`, `:LIN_EXTRAPOL`, and `:QUADR_EXTRAPOL`.
 - `direction`: `:right` or `:left` endpoint to estimate.
 
 ## Keyword arguments
@@ -168,15 +168,16 @@ Calculates confidence interval's right or left endpoints for a given parameter `
 - `theta_bounds` : vector of tuple `(lower_bound, upper_bound)` for each parameter. Bounds define the ranges for possible parameter values. Default bounds are `(-Inf,Inf)`.
 - `scan_bound` : value which states the area of confidence point analysis.
 - `scan_tol` : Absolute tolerance for `theta_num` parameter used as termination criterion.
-- For `:DIRECT_IPOPT`, `scan_tol` is instead Ipopt's scaled optimality `tol`;
-  `loss_tol` sets its absolute constraint-violation tolerance for all constraints,
-  including the scan bound, and `max_iter`
-  counts Ipopt iterations. Both tolerances must be positive. The scan bound is
+- For `:DIRECT_IPOPT`, `ipopt_tol` independently sets Ipopt's scaled optimality
+  `tol` (default `1e-3`), while `scan_tol` (default `1e-3`) is used to recognize
+  the scan bound. `loss_tol` sets the absolute constraint-violation tolerance for
+  all constraints, including the scan bound, and `max_iter` counts Ipopt iterations.
+  These tolerances must be positive. The scan bound is
   imposed as a constraint; a solution at that bound with loss below the critical
   level by more than `loss_tol` is reported as `:SCAN_BOUND_REACHED`.
 - `penalty_tol`: Absolute tolerance for changes in the local AUGLAG penalized objective; defaults to `1e-6` independently of `scan_tol`. It does not guarantee profile loss accuracy. Used by `:CICO_ONE_PASS`.
 - `hessian`: For `:DIRECT_IPOPT`, `:LIMITED_MEMORY` (default) uses Ipopt's approximation; `:AUTODIFF` computes the Lagrangian Hessian with ForwardDiff; or supply `hessian(theta)` returning the loss Hessian in the original parameter scale. The Hessian of a nonlinear scan function uses ForwardDiff.
-- `loss_tol`: For `:CICO_ONE_PASS`, `:DIRECT_SLSQP` and `:DIRECT_COBYLA`, the absolute tolerance for positive loss constraint violation in NLopt's stopping checks, default `1e-3`. For extrapolation methods, the default is `0.0` and the tolerance controls proximity to the critical loss.
+- `loss_tol`: For `:CICO_ONE_PASS`, the absolute tolerance for positive loss constraint violation in NLopt's stopping checks, default `1e-3`. For extrapolation methods, the default is `0.0` and the tolerance controls proximity to the critical loss. For `:DIRECT_IPOPT`, see the constraint-violation tolerance above.
 - `kwargs...`: Other options passed to the selected endpoint method.
 - `local_alg` : algorithm of optimization. Derivative-free and gradient-based algorithms form NLopt package. 
 - `local_initial_step`: nonzero scalar or full parameter vector of initial steps in the optimization coordinates. By default, `nothing` lets NLopt choose the step; an explicit zero component raises an error.
@@ -401,7 +402,7 @@ Calculates confidence interval's right or left endpoints for a function of param
 - `theta_init`: starting values of parameter vector ``\\theta``. The starting values should not necessary be the optimum values of `loss_func` but `loss_func(theta_init)` should be lower than `loss_crit`.
 - `scan_func`: function of parameters.
 - `loss_func`: loss function ``\\Lambda\\left(\\theta\\right)`` for profile likelihood-based (PL) identification. Usually we use log-likelihood for PL analysis: ``\\Lambda( \\theta ) = - 2 ln\\left( L(\\theta) \\right)``.
-- `method`: computational method to estimate confidence interval's endpoint. Supports `:CICO_ONE_PASS`, `:DIRECT_SLSQP`, `:DIRECT_COBYLA` and `:DIRECT_IPOPT`.
+- `method`: computational method to estimate confidence interval's endpoint. Supports `:CICO_ONE_PASS` and `:DIRECT_IPOPT`.
 - `direction`: `:right` or `:left` endpoint to estimate.
 
 ## Keyword arguments
@@ -410,8 +411,10 @@ Calculates confidence interval's right or left endpoints for a function of param
 - `theta_bounds`: vector of tuple `(lower_bound, upper_bound)` for each parameter. Bounds define the ranges for possible parameter values. Default bounds are `(-Inf,Inf)`.
 - `scan_bound`: value which states the area of confidence point analysis.
 - `scan_tol`: Absolute tolerance for `theta_num` parameter used as termination criterion.  
-- For `:DIRECT_IPOPT`, `scan_tol` is Ipopt's scaled optimality `tol` and
-  `loss_tol` sets its absolute tolerance for all constraint violations; both must be positive.
+- For `:DIRECT_IPOPT`, `ipopt_tol` independently sets Ipopt's scaled optimality
+  `tol` (default `1e-3`), and `scan_tol` (default `1e-3`) is used to recognize
+  the scan bound. `loss_tol` sets the absolute tolerance for all constraint
+  violations; all three tolerances must be positive.
   `max_iter` counts Ipopt iterations and the scan bound is imposed as a constraint.
 - `penalty_tol`: Absolute tolerance for changes in the local AUGLAG penalized objective; defaults to `1e-6` independently of `scan_tol`. It does not guarantee profile loss accuracy. Used by `:CICO_ONE_PASS`.
 - `hessian`: For `:DIRECT_IPOPT`, `:LIMITED_MEMORY` (default) uses Ipopt's approximation; `:AUTODIFF` computes the Lagrangian Hessian with ForwardDiff; or supply `hessian(theta)` returning the loss Hessian in the original parameter scale. The Hessian of a nonlinear scan function uses ForwardDiff.

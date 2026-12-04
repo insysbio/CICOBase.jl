@@ -14,6 +14,7 @@ function get_right_endpoint(
     theta_bounds::Vector{Tuple{Float64,Float64}} = fill(DEFAUL_THETA_BOUNDS_ITEM, length(theta_init)),
     scan_bound::Float64 = 9.0,
     scan_tol::Float64 = 1e-3,
+    ipopt_tol::Float64 = 1e-3,
     loss_tol::Float64 = 1e-3,
     max_iter::Int = 10^5,
     scan_grad::Union{Function,Symbol} = :EMPTY,
@@ -23,6 +24,7 @@ function get_right_endpoint(
     kwargs...
 )
     scan_tol > 0 && isfinite(scan_tol) || throw(ArgumentError("scan_tol must be positive and finite for Ipopt"))
+    ipopt_tol > 0 && isfinite(ipopt_tol) || throw(ArgumentError("ipopt_tol must be positive and finite for Ipopt"))
     loss_tol > 0 && isfinite(loss_tol) || throw(ArgumentError("loss_tol must be positive and finite for Ipopt"))
     (hessian isa Function || hessian in (:LIMITED_MEMORY, :AUTODIFF)) ||
         throw(ArgumentError("hessian must be a function, :LIMITED_MEMORY or :AUTODIFF"))
@@ -132,7 +134,7 @@ function get_right_endpoint(
     Ipopt.AddIpoptIntOption(prob, "print_level", 0)
     Ipopt.AddIpoptIntOption(prob, "max_iter", max_iter)
     # Ipopt's tol is a scaled optimality criterion, not a tolerance in scan units.
-    Ipopt.AddIpoptNumOption(prob, "tol", scan_tol)
+    Ipopt.AddIpoptNumOption(prob, "tol", ipopt_tol)
     Ipopt.AddIpoptNumOption(prob, "constr_viol_tol", loss_tol)
     Ipopt.AddIpoptStrOption(prob, "sb", "yes")
     ret = try

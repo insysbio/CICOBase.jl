@@ -1,8 +1,7 @@
 # Methods
 
- Five methods implemented in **CICOBase** package: `:CICO_ONE_PASS`,
- `:DIRECT_SLSQP`,
- `:DIRECT_COBYLA`,
+ Four methods implemented in **CICOBase** package: `:CICO_ONE_PASS`,
+ `:DIRECT_IPOPT`,
  `:LIN_EXTRAPOL`,
  `:QUADR_EXTRAPOL`.
 
@@ -22,7 +21,7 @@ does not guarantee the accuracy of the profile loss. The outer solver uses
 `scan_tol` in scan coordinates, independently of `penalty_tol`. `loss_tol`
 sets the allowed positive loss residual for AUGLAG's feasibility check and
 defaults to `1e-3` in loss units.
-For `:CICO_ONE_PASS`, `:DIRECT_SLSQP` and `:DIRECT_COBYLA`, `loss_tol=0.0` uses zero
+For `:CICO_ONE_PASS`, `loss_tol=0.0` uses zero
 constraint tolerance. The tolerance applies to NLopt's stopping checks and
 does not establish that the returned point is close to the critical loss.
 
@@ -33,29 +32,15 @@ the penalized local objective.
 When an endpoint has status `:SCAN_BOUND_REACHED`, `CICO_ONE_PASS` returns
 `endpoint.value = nothing` and an empty `endpoint.profilePoints`.
 
-## :DIRECT_SLSQP
+## :DIRECT_IPOPT
 
-`:DIRECT_SLSQP` applies NLopt's `:LD_SLSQP` directly to the scan objective
-and the loss inequality. Select it using `get_interval(theta_init, theta_num,
-loss_func, :DIRECT_SLSQP; loss_crit, loss_grad=:AUTODIFF)`. The method also
-supports a scan function when `scan_grad` is supplied. It requires
-`loss_grad` as `:AUTODIFF`, `:FINITE` or a function.
-
-`scan_tol` controls the absolute objective tolerance, `loss_tol`
-controls NLopt's feasibility tolerance (default `1e-3`), and `max_iter` limits objective
-evaluations. `penalty_tol`,
-`local_alg` and `local_initial_step` do not configure this direct solver.
-`:ROUNDOFF_LIMITED` and other unclassified NLopt results produce
-`:UNKNOWN_STOP`. The experimental comparison under
-`hypo/02-nlopt-auglag` found a number of unvalidated endpoints on Bruno.
-
-## :DIRECT_COBYLA
-
-`:DIRECT_COBYLA` applies NLopt's derivative-free `:LN_COBYLA` directly to the
-scan objective and loss inequality. It accepts `scan_tol`, `loss_tol`, `max_iter`
-and `local_initial_step`, without requiring gradients. `loss_tol` defaults to
-`1e-3` and controls NLopt's constraint feasibility tolerance. When supplied,
-`local_initial_step` uses optimization coordinates.
+`:DIRECT_IPOPT` applies Ipopt directly to the scan objective and loss inequality.
+It requires gradients supplied as `:AUTODIFF`, `:FINITE`, or functions. The
+`hessian` option defaults to `:LIMITED_MEMORY`; choose `:AUTODIFF` or supply
+the loss Hessian as a function. `ipopt_tol` sets Ipopt's scaled optimality
+tolerance (default `1e-3`), independently of `scan_tol` (default `1e-3`),
+which is used to recognize the scan bound. `loss_tol` sets the constraint-violation
+tolerance, and `max_iter` limits Ipopt iterations. See [`get_endpoint`](@ref) for details.
 
 ## Checking a parameter interval
 
