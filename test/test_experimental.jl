@@ -21,7 +21,7 @@ end
         (x::Vector{Float64}) -> f_3p_1im_dep(x) - 9.,
         Val(:CICO_ONE_PASS);
         local_alg = :LN_BOBYQA,
-        loss_tol = 1e-3
+        constraint_tol = 1e-3
     ) for i in 1:3]
     @test isapprox(res0[1][1], 5., atol=1e-2) # XXX: bad tolerance
     @test res0[1][3] == :BORDER_FOUND_BY_SCAN_TOL

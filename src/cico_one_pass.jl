@@ -10,7 +10,7 @@ function get_right_endpoint(
     scan_tol::Float64 = 1e-3,
     scan_rtol::Float64 = 0.,
     penalty_tol::Float64 = 1e-6,
-    loss_tol::Float64 = 1e-3,
+    constraint_tol::Float64 = 1e-3,
     # better results for LN_NELDERMEAD, :LD_MMA, :LD_SLSQP, :LD_CCSAQ
     # worse results for :LN_COBYLA, :LN_PRAXIS
     # errors for :LN_BOBYQA, :LN_SBPLX, :LN_NEWUOA
@@ -25,7 +25,7 @@ function get_right_endpoint(
     max_iter::Int = 10^5,
     scan_grad::Union{Function, Symbol} = :EMPTY,
     loss_grad::Union{Function, Symbol} = :EMPTY,
-    #kwargs...
+    kwargs...
 )
     # dim of the theta vector
     n_theta = length(theta_init)
@@ -45,7 +45,7 @@ function get_right_endpoint(
     # changes with the penalty coefficient. Independent local tolerances let
     # callers control the accuracy of these penalized subproblems.
     for (name, tol) in ((:penalty_tol, penalty_tol),
-                        (:loss_tol, loss_tol))
+                        (:constraint_tol, constraint_tol))
         isfinite(tol) && tol >= 0 || throw(ArgumentError("$name must be finite and nonnegative"))
     end
     ftol_abs!(local_opt, penalty_tol)
@@ -149,7 +149,7 @@ function get_right_endpoint(
     inequality_constraint!(
         opt,
         constraints_func,
-        loss_tol
+        constraint_tol
     )
 
     # version 1: box constraints passed to :LN_AUGLAG and local methods
@@ -234,12 +234,12 @@ function get_right_endpoint(
     scan_tol::Float64 = 1e-3,
     scan_rtol::Float64 = 0.,
     penalty_tol::Float64 = 1e-6,
-    loss_tol::Float64 = 1e-3,
+    constraint_tol::Float64 = 1e-3,
     local_alg::Symbol = DEFAULT_LOCAL_ALG,
     local_initial_step = nothing,
     max_iter::Int = 10^5,
     loss_grad::Union{Function, Symbol} = :EMPTY,
-    #kwargs...
+    kwargs...
 )
     # checking arguments
     if theta_num > length(theta_init)
@@ -264,7 +264,7 @@ function get_right_endpoint(
         scan_tol,
         scan_rtol,
         penalty_tol,
-        loss_tol,
+        constraint_tol,
         local_alg,
         local_initial_step,
         max_iter,

@@ -8,7 +8,7 @@ Independently check both endpoints of an interval returned by `get_interval`
 for a parameter. The two required tolerances are absolute, in loss units:
 `boundary_loss_atol` checks the critical level and `profile_loss_atol` limits
 the improvement found by minimizing loss with the scanned parameter fixed.
-They do not change the original method's `loss_tol` or its result.
+They do not change the original method's tolerances or its result.
 
 `parameter_atol` is an absolute tolerance in original parameter units for
 matching the saved profile point and fixed parameter to the endpoint.

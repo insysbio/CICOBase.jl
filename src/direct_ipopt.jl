@@ -13,9 +13,8 @@ function get_right_endpoint(
     ::Val{:DIRECT_IPOPT};
     theta_bounds::Vector{Tuple{Float64,Float64}} = fill(DEFAUL_THETA_BOUNDS_ITEM, length(theta_init)),
     scan_bound::Float64 = 9.0,
-    scan_tol::Float64 = 1e-3,
     ipopt_tol::Float64 = 1e-3,
-    loss_tol::Float64 = 1e-3,
+    constraint_tol::Float64 = 1e-3,
     max_iter::Int = 10^5,
     scan_grad::Union{Function,Symbol} = :EMPTY,
     loss_grad::Union{Function,Symbol} = :EMPTY,
@@ -23,9 +22,8 @@ function get_right_endpoint(
     scan_linear::Bool = false,
     kwargs...
 )
-    scan_tol > 0 && isfinite(scan_tol) || throw(ArgumentError("scan_tol must be positive and finite for Ipopt"))
     ipopt_tol > 0 && isfinite(ipopt_tol) || throw(ArgumentError("ipopt_tol must be positive and finite for Ipopt"))
-    loss_tol > 0 && isfinite(loss_tol) || throw(ArgumentError("loss_tol must be positive and finite for Ipopt"))
+    constraint_tol > 0 && isfinite(constraint_tol) || throw(ArgumentError("constraint_tol must be positive and finite for Ipopt"))
     (hessian isa Function || hessian in (:LIMITED_MEMORY, :AUTODIFF)) ||
         throw(ArgumentError("hessian must be a function, :LIMITED_MEMORY or :AUTODIFF"))
     haskey(kwargs, :limited_memory) &&
@@ -36,6 +34,7 @@ function get_right_endpoint(
     end
     n = length(theta_init)
     failure = Ref{Union{Nothing,Symbol}}(nothing)
+    scan_bound_reached = Ref(false)
     function evaluate(f, x, status)
         try
             return f(x)
@@ -69,21 +68,23 @@ function get_right_endpoint(
     end
     function eval_g(x, g)
         g[1] = evaluate(loss_func, x, :LOSS_ERROR_STOP)
-        g[2] = evaluate(scan_func, x, :SCAN_ERROR_STOP)
+        # Ipopt may evaluate trial points outside the parameter bounds. Only a
+        # feasible point beyond the scan limit is evidence for an early stop.
+        if g[1] < 0 && all(i -> theta_bounds[i][1] <= x[i] <= theta_bounds[i][2], 1:n)
+            value = evaluate(scan_func, x, :SCAN_ERROR_STOP)
+            scan_bound_reached[] |= value >= scan_bound
+        end
         return nothing
     end
     function eval_jac_g(x, rows, cols, values)
         if values === nothing
             for j in 1:n
                 rows[j] = 1; cols[j] = j
-                rows[n+j] = 2; cols[n+j] = j
             end
         else
             tmp = zeros(n)
             gradient!(tmp, loss_func, loss_grad, x, :LOSS_GRAD_ERROR_STOP)
             values[1:n] .= tmp
-            gradient!(tmp, scan_func, scan_grad, x, :SCAN_GRAD_ERROR_STOP)
-            values[n+1:2n] .= tmp
         end
         return nothing
     end
@@ -97,19 +98,19 @@ function get_right_endpoint(
             end
         else
             try
-                # Objective is -scan_func; constraints are loss_func and scan_func.
+                # Objective is -scan_func; the constraint is loss_func.
                 # For a parameter endpoint scan_func is linear in these coordinates.
                 h = if hessian isa Function
                     loss_h = hessian(x)
                     size(loss_h) == (n, n) || throw(DimensionMismatch("hessian must be $n by $n"))
                     result = lambda[1] .* loss_h
                     if !scan_linear
-                        result .+= (lambda[2] - obj_factor) .* ForwardDiff.hessian(scan_func, x)
+                        result .-= obj_factor .* ForwardDiff.hessian(scan_func, x)
                     end
                     result
                 else
                     lagrangian(y) = lambda[1] * loss_func(y) +
-                        (scan_linear ? zero(eltype(y)) : (lambda[2] - obj_factor) * scan_func(y))
+                        (scan_linear ? zero(eltype(y)) : -obj_factor * scan_func(y))
                     ForwardDiff.hessian(lagrangian, x)
                 end
                 k = 0
@@ -126,16 +127,18 @@ function get_right_endpoint(
         return nothing
     end
     prob = Ipopt.CreateIpoptProblem(n, first.(theta_bounds), last.(theta_bounds),
-        2, [-Inf, -Inf], [0.0, scan_bound], 2n,
+        1, [-Inf], [0.0], n,
         hessian == :LIMITED_MEMORY ? 0 : div(n * (n + 1), 2),
         eval_f, eval_g, eval_grad_f, eval_jac_g, hessian == :LIMITED_MEMORY ? nothing : eval_h)
     prob.x = copy(theta_init)
+    # Evaluation callbacks record evidence; Ipopt stops at its next callback.
+    Ipopt.SetIntermediateCallback(prob, (args...) -> !scan_bound_reached[])
     Ipopt.AddIpoptStrOption(prob, "hessian_approximation", hessian == :LIMITED_MEMORY ? "limited-memory" : "exact")
     Ipopt.AddIpoptIntOption(prob, "print_level", 0)
     Ipopt.AddIpoptIntOption(prob, "max_iter", max_iter)
     # Ipopt's tol is a scaled optimality criterion, not a tolerance in scan units.
     Ipopt.AddIpoptNumOption(prob, "tol", ipopt_tol)
-    Ipopt.AddIpoptNumOption(prob, "constr_viol_tol", loss_tol)
+    Ipopt.AddIpoptNumOption(prob, "constr_viol_tol", constraint_tol)
     Ipopt.AddIpoptStrOption(prob, "sb", "yes")
     ret = try
         Ipopt.IpoptSolve(prob)
@@ -144,6 +147,7 @@ function get_right_endpoint(
         return (nothing, ProfilePoint[], something(failure[], :UNKNOWN_STOP))
     end
     failure[] !== nothing && return (nothing, ProfilePoint[], failure[])
+    scan_bound_reached[] && return (nothing, ProfilePoint[], :SCAN_BOUND_REACHED)
     ret == -1 && return (nothing, ProfilePoint[], :MAX_ITER_STOP)
     # 0 = Solve_Succeeded, 1 = Solved_To_Acceptable_Level.
     if !(ret in (0, 1))
@@ -154,7 +158,7 @@ function get_right_endpoint(
     value = evaluate(scan_func, x, :SCAN_ERROR_STOP)
     loss = evaluate(loss_func, x, :LOSS_ERROR_STOP)
     failure[] !== nothing && return (nothing, ProfilePoint[], failure[])
-    if value >= scan_bound - scan_tol && loss < -loss_tol
+    if value >= scan_bound && loss < 0 && all(i -> theta_bounds[i][1] <= x[i] <= theta_bounds[i][2], 1:n)
         return (nothing, ProfilePoint[], :SCAN_BOUND_REACHED)
     end
     point = ProfilePoint(value, loss, x, ret == 0 ? :IPOPT_SOLVED : :IPOPT_ACCEPTABLE, nothing)

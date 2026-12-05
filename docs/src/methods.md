@@ -18,10 +18,10 @@ for efficient determination of confidence intervals and detection of “non-iden
 penalized objective, defaulting to `1e-6`. The relative function tolerance
 of the local solver is fixed at `0.0`. `penalty_tol` controls changes in the full penalized objective; it
 does not guarantee the accuracy of the profile loss. The outer solver uses
-`scan_tol` in scan coordinates, independently of `penalty_tol`. `loss_tol`
+`scan_tol` in scan coordinates, independently of `penalty_tol`. `constraint_tol`
 sets the allowed positive loss residual for AUGLAG's feasibility check and
 defaults to `1e-3` in loss units.
-For `:CICO_ONE_PASS`, `loss_tol=0.0` uses zero
+For `:CICO_ONE_PASS`, `constraint_tol=0.0` uses zero
 constraint tolerance. The tolerance applies to NLopt's stopping checks and
 does not establish that the returned point is close to the critical loss.
 
@@ -38,8 +38,9 @@ When an endpoint has status `:SCAN_BOUND_REACHED`, `CICO_ONE_PASS` returns
 It requires gradients supplied as `:AUTODIFF`, `:FINITE`, or functions. The
 `hessian` option defaults to `:LIMITED_MEMORY`; choose `:AUTODIFF` or supply
 the loss Hessian as a function. `ipopt_tol` sets Ipopt's scaled optimality
-tolerance (default `1e-3`), independently of `scan_tol` (default `1e-3`),
-which is used to recognize the scan bound. `loss_tol` sets the constraint-violation
+tolerance (default `1e-3`); `scan_tol` is unused by this method.
+The scan bound triggers a stop when an evaluated point within parameter bounds
+reaches it with loss strictly below the critical level. `constraint_tol` sets the constraint-violation
 tolerance, and `max_iter` limits Ipopt iterations. See [`get_endpoint`](@ref) for details.
 
 ## Checking a parameter interval
